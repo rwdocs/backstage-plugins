@@ -11,6 +11,11 @@ const TABLE = "sections";
 export class SectionsReader {
   constructor(private readonly knex: Knex) {}
 
+  async siteRefs(): Promise<string[]> {
+    const rows = await this.knex<SectionRow>(TABLE).distinct("site_ref");
+    return rows.map((row) => row.site_ref);
+  }
+
   async getSection(siteRef: string, sectionRef: string): Promise<SectionRow | undefined> {
     return this.knex<SectionRow>(TABLE)
       .where({ site_ref: siteRef, section_ref: sectionRef })

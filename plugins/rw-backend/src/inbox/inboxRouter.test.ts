@@ -4,6 +4,7 @@ import request from "supertest";
 import { mockServices, TestDatabases } from "@backstage/backend-test-utils";
 import { MiddlewareFactory } from "@backstage/backend-defaults/rootHttpRouter";
 import { resolvePackagePath } from "@backstage/backend-plugin-api";
+import { catalogEntityReadPermission } from "@backstage/plugin-catalog-common/alpha";
 import { AuthorizeResult } from "@backstage/plugin-permission-common";
 import type { PermissionsService, UserInfoService } from "@backstage/backend-plugin-api";
 import { rwCommentReadPermission } from "@rwdocs/backstage-plugin-rw-common";
@@ -298,6 +299,66 @@ describe("inbox router", () => {
     );
   });
 
+  it("filters by readable site before paginating and recomputes counts after access changes", async () => {
+    const otherSite = "component:default/other-site";
+    const deniedSite = "component:default/denied-site";
+    const unrelatedSite = "component:default/unrelated-site";
+    const noThreadsSite = "component:default/no-threads";
+    const readableSites = new Set([SITE_REF, otherSite]);
+    const permissions = mockServices.permissions.mock({
+      authorize: async (requests) =>
+        requests.map((r) => ({
+          result:
+            r.permission.name === rwCommentReadPermission.name ||
+            (r.permission.name === catalogEntityReadPermission.name &&
+              typeof r.resourceRef === "string" &&
+              readableSites.has(r.resourceRef))
+              ? AuthorizeResult.ALLOW
+              : AuthorizeResult.DENY,
+        })),
+    });
+    const { server, knex } = await buildApp({ permissions, built: true });
+    await knex("sections").insert(
+      [SITE_REF, otherSite, deniedSite, unrelatedSite, noThreadsSite].map((site_ref) => ({
+        site_ref,
+        section_ref: SECTION_REF,
+        entity_ref: "component:default/section-owner",
+        entity_owner_ref: site_ref === unrelatedSite ? "group:default/other" : "group:default/bill",
+        section_path: SECTION_PATH,
+      })),
+    );
+    const seed = (site_ref: string, day: number) =>
+      insertComment(knex, {
+        site_ref,
+        section_ref: SECTION_REF,
+        page_ref: PAGE_REF,
+        updated_at: new Date(Date.UTC(2026, 0, day)),
+      });
+    await seed(unrelatedSite, 5);
+    await seed(deniedSite, 4);
+    const first = await seed(SITE_REF, 3);
+    await seed(otherSite, 2);
+    const last = await seed(SITE_REF, 1);
+
+    const page1 = await request(server).get("/comments/inbox").query({ limit: 1 }).expect(200);
+    expect(page1.body.items.map((item: { commentId: string }) => item.commentId)).toEqual([first]);
+    expect(page1.body).toMatchObject({ openCount: 3, unansweredCount: 3 });
+    const siteChecks = permissions.authorize.mock.calls[1][0];
+    expect(siteChecks.map(({ resourceRef }) => resourceRef).sort()).toEqual(
+      [SITE_REF, otherSite, deniedSite].sort(),
+    );
+    const cursor = page1.body.pageInfo.nextCursor;
+    expect(cursor).toEqual(expect.any(String));
+
+    readableSites.delete(otherSite);
+    const page2 = await request(server)
+      .get("/comments/inbox")
+      .query({ cursor, limit: 1 })
+      .expect(200);
+    expect(page2.body.items.map((item: { commentId: string }) => item.commentId)).toEqual([last]);
+    expect(page2.body).toMatchObject({ openCount: 2, unansweredCount: 2, pageInfo: {} });
+  });
+
   it("GET /comments/inbox returns items sorted newest updatedAt first", async () => {
     const { server, knex } = await buildApp({ built: true });
 
@@ -407,7 +468,7 @@ describe("inbox router", () => {
     const overlap = page1Ids.filter((id: string) => page2Ids.includes(id));
     expect(overlap).toHaveLength(0);
 
-    // Counts are preserved in cursor
+    // Both pages expose the totals, not just the size of the slice.
     expect(page2.body.openCount).toBe(page1.body.openCount);
     expect(page2.body.unansweredCount).toBe(page1.body.unansweredCount);
 

@@ -8,8 +8,6 @@ const cursorSchema = z.object({
   // value per driver (number for better-sqlite3, string for sqlite3/pg ISO), kept
   // opaque so it round-trips back into the seek against its own column type.
   lastKey: z.tuple([z.union([z.string(), z.number()]), z.string()]),
-  openCount: z.number().int().nonnegative(),
-  unansweredCount: z.number().int().nonnegative(),
 });
 
 export type InboxCursor = z.infer<typeof cursorSchema>;

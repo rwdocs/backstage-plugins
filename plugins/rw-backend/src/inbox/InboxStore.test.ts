@@ -105,7 +105,7 @@ describe("InboxStore", () => {
     await seedPage(knex);
     await seedComment(knex);
 
-    const { rows } = await store.ownedOpenThreadsPage([OWNER_REF], {
+    const { rows } = await store.ownedOpenThreadsPage([OWNER_REF], [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 1000,
@@ -148,7 +148,7 @@ describe("InboxStore", () => {
       page_ref: "section:default/other#x",
     });
 
-    const { rows } = await store.ownedOpenThreadsPage([OWNER_REF], {
+    const { rows } = await store.ownedOpenThreadsPage([OWNER_REF], [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 1000,
@@ -162,7 +162,7 @@ describe("InboxStore", () => {
     // Seed a comment but deliberately omit the pages row.
     await seedComment(knex);
 
-    const { rows } = await store.ownedOpenThreadsPage([OWNER_REF], {
+    const { rows } = await store.ownedOpenThreadsPage([OWNER_REF], [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 1000,
@@ -174,7 +174,13 @@ describe("InboxStore", () => {
   it("returns [] for empty ownerRefs", async () => {
     const { store } = await freshStore(databases);
     expect(
-      (await store.ownedOpenThreadsPage([], { filter: "open", sort: "newest", limit: 1000 })).rows,
+      (
+        await store.ownedOpenThreadsPage([], [SITE_REF], {
+          filter: "open",
+          sort: "newest",
+          limit: 1000,
+        })
+      ).rows,
     ).toEqual([]);
   });
 
@@ -220,7 +226,7 @@ describe("InboxStore", () => {
     await expect(
       (async () => {
         rows = (
-          await store.ownedOpenThreadsPage([OWNER_REF], {
+          await store.ownedOpenThreadsPage([OWNER_REF], [SITE_REF], {
             filter: "open",
             sort: "newest",
             limit: 1000,
@@ -247,7 +253,7 @@ describe("ownedOpenThreadsPage", () => {
     const t2 = await seedThread(knex, new Date("2024-01-02T00:00:00Z"));
     const t3 = await seedThread(knex, new Date("2024-01-03T00:00:00Z"));
 
-    const page = await store.ownedOpenThreadsPage(OWNERS, {
+    const page = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 2,
@@ -264,13 +270,13 @@ describe("ownedOpenThreadsPage", () => {
     await seedThread(knex, new Date("2024-01-02T00:00:00Z"));
     await seedThread(knex, new Date("2024-01-03T00:00:00Z"));
 
-    const first = await store.ownedOpenThreadsPage(OWNERS, {
+    const first = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 2,
     });
     const last = first.rows[first.rows.length - 1];
-    const next = await store.ownedOpenThreadsPage(OWNERS, {
+    const next = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 2,
@@ -291,7 +297,7 @@ describe("ownedOpenThreadsPage", () => {
     await seedComment(knex, { id: idA, updated_at: sharedAt });
     await seedComment(knex, { id: idB, updated_at: sharedAt });
 
-    const first = await store.ownedOpenThreadsPage(OWNERS, {
+    const first = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 1,
@@ -299,7 +305,7 @@ describe("ownedOpenThreadsPage", () => {
     // Page 1: idA sorts first (desc id tiebreak)
     expect(first.rows[0].id).toBe(idA);
 
-    const next = await store.ownedOpenThreadsPage(OWNERS, {
+    const next = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "newest",
       limit: 1,
@@ -326,7 +332,7 @@ describe("ownedOpenThreadsPage", () => {
     // Thread with only a resolved reply — should appear (resolved reply doesn't count)
     const onlyResolvedReply = await seedThread(knex, now, { replies: [{ status: "resolved" }] });
 
-    const page = await store.ownedOpenThreadsPage(OWNERS, {
+    const page = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "unanswered",
       sort: "newest",
       limit: 10,
@@ -346,7 +352,7 @@ describe("ownedOpenThreadsPage", () => {
     const t2 = await seedThread(knex, new Date("2024-01-02T00:00:00Z"));
     await seedThread(knex, new Date("2024-01-03T00:00:00Z"));
 
-    const page = await store.ownedOpenThreadsPage(OWNERS, {
+    const page = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "oldest",
       limit: 2,
@@ -363,7 +369,7 @@ describe("ownedOpenThreadsPage", () => {
     const t3 = await seedThread(knex, new Date("2024-01-03T00:00:00Z"));
 
     // Page 1: oldest first, limit 2 → [t1, t2]
-    const first = await store.ownedOpenThreadsPage(OWNERS, {
+    const first = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "oldest",
       limit: 2,
@@ -373,7 +379,7 @@ describe("ownedOpenThreadsPage", () => {
 
     // Page 2: seek past t2's key → [t3], hasMore false
     const lastRow = first.rows[first.rows.length - 1];
-    const next = await store.ownedOpenThreadsPage(OWNERS, {
+    const next = await store.ownedOpenThreadsPage(OWNERS, [SITE_REF], {
       filter: "open",
       sort: "oldest",
       limit: 2,
@@ -386,7 +392,11 @@ describe("ownedOpenThreadsPage", () => {
   it("returns empty page for no owners", async () => {
     const { store } = await freshStore(databases2);
     expect(
-      await store.ownedOpenThreadsPage([], { filter: "open", sort: "newest", limit: 10 }),
+      await store.ownedOpenThreadsPage([], [SITE_REF], {
+        filter: "open",
+        sort: "newest",
+        limit: 10,
+      }),
     ).toEqual({
       rows: [],
       hasMore: false,
@@ -409,7 +419,7 @@ describe("counts", () => {
     await seedThread(knex, now); // unanswered
     await seedThread(knex, now, { replies: [{ status: "resolved" }] }); // unanswered (resolved reply)
 
-    const { openCount, unansweredCount } = await store.counts(OWNERS);
+    const { openCount, unansweredCount } = await store.counts(OWNERS, [SITE_REF]);
     expect(openCount).toBe(3);
     expect(unansweredCount).toBe(2);
   });
@@ -426,7 +436,7 @@ describe("counts", () => {
     await seedComment(knex, { status: "resolved", updated_at: now }); // resolved top-level
     await seedComment(knex, { deleted_at: new Date(), updated_at: now }); // soft-deleted top-level
 
-    const { openCount, unansweredCount } = await store.counts(OWNERS);
+    const { openCount, unansweredCount } = await store.counts(OWNERS, [SITE_REF]);
     // Only the baseline thread counts
     expect(openCount).toBe(1);
     expect(unansweredCount).toBe(1);
@@ -434,6 +444,6 @@ describe("counts", () => {
 
   it("returns zeros for no owners", async () => {
     const { store } = await freshStore(databases3);
-    expect(await store.counts([])).toEqual({ openCount: 0, unansweredCount: 0 });
+    expect(await store.counts([], [SITE_REF])).toEqual({ openCount: 0, unansweredCount: 0 });
   });
 });

@@ -74,7 +74,7 @@ describe("LatestChangesStore", () => {
       lm: 2000,
     });
 
-    const page = await store.latestChangesPage({ limit: 10 });
+    const page = await store.latestChangesPage({ siteRefs: ["component:default/s"], limit: 10 });
 
     expect(page.rows.map((r) => r.title)).toEqual(["B", "C", "A"]);
     expect(page.rows[0].entity_ref).toBe("component:default/owner");
@@ -112,7 +112,7 @@ describe("LatestChangesStore", () => {
       lm: 0,
     });
 
-    const page = await store.latestChangesPage({ limit: 10 });
+    const page = await store.latestChangesPage({ siteRefs: ["component:default/s"], limit: 10 });
     expect(page.rows.map((r) => r.title)).toEqual(["Dated"]);
   });
 
@@ -126,7 +126,7 @@ describe("LatestChangesStore", () => {
       title: "Orphan",
       lm: 9000,
     });
-    const page = await store.latestChangesPage({ limit: 10 });
+    const page = await store.latestChangesPage({ siteRefs: ["component:default/s"], limit: 10 });
     expect(page.rows).toEqual([]);
   });
 
@@ -161,12 +161,13 @@ describe("LatestChangesStore", () => {
       lm: 2000,
     });
 
-    const first = await store.latestChangesPage({ limit: 2 });
+    const first = await store.latestChangesPage({ siteRefs: ["component:default/s"], limit: 2 });
     expect(first.rows.map((r) => r.title)).toEqual(["C", "A"]); // 2000, then 1000/subpath "a"
     expect(first.hasMore).toBe(true);
 
     const last = first.rows[first.rows.length - 1];
     const second = await store.latestChangesPage({
+      siteRefs: ["component:default/s"],
       limit: 2,
       lastKey: [Number(last.last_modified), last.site_ref, last.section_ref, last.subpath],
     });
@@ -206,12 +207,13 @@ describe("LatestChangesStore", () => {
       lm: 1000,
     });
 
-    const first = await store.latestChangesPage({ limit: 1 });
+    const first = await store.latestChangesPage({ siteRefs: ["component:default/s"], limit: 1 });
     expect(first.rows.map((r) => r.title)).toEqual(["A-page"]);
     expect(first.hasMore).toBe(true);
 
     const last = first.rows[0];
     const second = await store.latestChangesPage({
+      siteRefs: ["component:default/s"],
       limit: 1,
       lastKey: [Number(last.last_modified), last.site_ref, last.section_ref, last.subpath],
     });
@@ -235,7 +237,7 @@ describe("LatestChangesStore", () => {
       title: "N",
       lm: null,
     });
-    expect(await store.hasAnyDated()).toBe(false);
+    expect(await store.hasAnyDated(["component:default/s"])).toBe(false);
 
     await seedPage(knex, {
       site: "component:default/s",
@@ -244,6 +246,6 @@ describe("LatestChangesStore", () => {
       title: "D",
       lm: 7000,
     });
-    expect(await store.hasAnyDated()).toBe(true);
+    expect(await store.hasAnyDated(["component:default/s"])).toBe(true);
   });
 });

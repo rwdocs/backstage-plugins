@@ -75,8 +75,6 @@ export class InboxStore {
     });
   }
 
-  // Open top-level, non-deleted threads owned by `ownerRefs`. Owners are a user's
-  // own + group refs (few), so a single whereIn is safe — no chunking.
   private baseOwnedQuery(ownerRefs: string[]) {
     return this.knex({ c: "comments" })
       .join({ s: "sections" }, function joinSections(this: Knex.JoinClause) {
@@ -86,6 +84,12 @@ export class InboxStore {
       .andWhere("c.status", "open")
       .whereNull("c.parent_id")
       .whereNull("c.deleted_at");
+  }
+
+  async ownedOpenThreadSiteRefs(ownerRefs: string[]): Promise<string[]> {
+    if (!ownerRefs.length) return [];
+    const rows = await this.baseOwnedQuery(ownerRefs).distinct("c.site_ref");
+    return rows.map(({ site_ref }) => site_ref);
   }
 
   // Shared reply-existence predicate: an open, non-deleted reply to the thread.
@@ -104,12 +108,16 @@ export class InboxStore {
     });
   }
 
-  async ownedOpenThreadsPage(ownerRefs: string[], params: InboxPageParams): Promise<InboxPage> {
-    if (!ownerRefs.length) return { rows: [], hasMore: false };
+  async ownedOpenThreadsPage(
+    ownerRefs: string[],
+    siteRefs: string[],
+    params: InboxPageParams,
+  ): Promise<InboxPage> {
+    if (!ownerRefs.length || !siteRefs.length) return { rows: [], hasMore: false };
     const dir = params.sort === "oldest" ? "asc" : "desc";
     const op = params.sort === "oldest" ? ">" : "<";
 
-    let q = this.baseOwnedQuery(ownerRefs);
+    let q = this.baseOwnedQuery(ownerRefs).whereIn("c.site_ref", siteRefs);
     if (params.filter === "unanswered") q = this.whereHasNoOpenReply(q);
     if (params.lastKey) {
       const [uv, idv] = params.lastKey;
@@ -131,12 +139,15 @@ export class InboxStore {
     return { rows: await this.resolveRows(raw), hasMore };
   }
 
-  async counts(ownerRefs: string[]): Promise<{ openCount: number; unansweredCount: number }> {
-    if (!ownerRefs.length) return { openCount: 0, unansweredCount: 0 };
-    // The two aggregates are independent — run them concurrently.
+  async counts(
+    ownerRefs: string[],
+    siteRefs: string[],
+  ): Promise<{ openCount: number; unansweredCount: number }> {
+    if (!ownerRefs.length || !siteRefs.length) return { openCount: 0, unansweredCount: 0 };
+    const query = this.baseOwnedQuery(ownerRefs).whereIn("c.site_ref", siteRefs);
     const [[openRow], [unansweredRow]] = await Promise.all([
-      this.baseOwnedQuery(ownerRefs).count({ cnt: "c.id" }),
-      this.whereHasNoOpenReply(this.baseOwnedQuery(ownerRefs)).count({ cnt: "c.id" }),
+      query.clone().count({ cnt: "c.id" }),
+      this.whereHasNoOpenReply(query).count({ cnt: "c.id" }),
     ]);
     return { openCount: Number(openRow.cnt), unansweredCount: Number(unansweredRow.cnt) };
   }

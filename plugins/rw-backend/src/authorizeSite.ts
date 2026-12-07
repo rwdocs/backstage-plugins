@@ -4,12 +4,48 @@ import type {
   HttpAuthService,
   PermissionsService,
 } from "@backstage/backend-plugin-api";
-import { NotFoundError } from "@backstage/errors";
+import { NotFoundError, ResponseError } from "@backstage/errors";
 import { catalogEntityReadPermission } from "@backstage/plugin-catalog-common/alpha";
 import { AuthorizeResult } from "@backstage/plugin-permission-common";
 import { fromEntityPath } from "@rwdocs/backstage-plugin-rw-common";
 // Aliased: the bare name resolves to the DOM's fetch Request, not Express's.
 import type { Request as ExpressRequest } from "express";
+
+// Leave headroom under Backstage's 100 KiB permission request limit.
+const SITE_PERMISSION_BATCH_SIZE = 100;
+
+export async function authorizeReadableSites(
+  permissions: PermissionsService,
+  credentials: BackstageCredentials,
+  siteRefs: string[],
+): Promise<string[]> {
+  const readable: string[] = [];
+  async function checkBatch(refs: string[]): Promise<void> {
+    let decisions;
+    try {
+      decisions = await permissions.authorize(
+        refs.map((resourceRef) => ({ permission: catalogEntityReadPermission, resourceRef })),
+        { credentials },
+      );
+    } catch (error) {
+      // Backstage also repeats policy conditions per ref when forwarding to Catalog.
+      if (refs.length === 1 || !ResponseError.is(error) || error.statusCode !== 413) throw error;
+      const midpoint = Math.floor(refs.length / 2);
+      await checkBatch(refs.slice(0, midpoint));
+      await checkBatch(refs.slice(midpoint));
+      return;
+    }
+    if (decisions.length !== refs.length) return;
+    for (const [index, ref] of refs.entries()) {
+      if (decisions[index]?.result === AuthorizeResult.ALLOW) readable.push(ref);
+    }
+  }
+
+  for (let i = 0; i < siteRefs.length; i += SITE_PERMISSION_BATCH_SIZE) {
+    await checkBatch(siteRefs.slice(i, i + SITE_PERMISSION_BATCH_SIZE));
+  }
+  return readable;
+}
 
 /** How long a decision is reused. Matches TechDocs' CachedEntityLoader: long enough to collapse a
  *  page view's burst of requests, short enough that a revoked permission takes effect promptly. */

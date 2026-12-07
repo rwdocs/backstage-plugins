@@ -1,7 +1,15 @@
+import { once } from "node:events";
+import express from "express";
+import { MiddlewareFactory } from "@backstage/backend-defaults/rootHttpRouter";
 import { mockCredentials, mockServices } from "@backstage/backend-test-utils";
+import { ConfigReader } from "@backstage/config";
 import { catalogEntityReadPermission } from "@backstage/plugin-catalog-common/alpha";
-import { AuthorizeResult } from "@backstage/plugin-permission-common";
-import { SiteAuthorizer } from "./authorizeSite";
+import {
+  AuthorizeResult,
+  PermissionClient,
+  type EvaluatePermissionRequestBatch,
+} from "@backstage/plugin-permission-common";
+import { authorizeReadableSites, SiteAuthorizer } from "./authorizeSite";
 
 const SITE = "default/component/arch";
 const OTHER_SITE = "default/component/billing";
@@ -34,6 +42,90 @@ function makeAuthorizer(
   });
   return { authorizer, authorize, createEvent, fail, credentials };
 }
+
+describe("authorizeReadableSites", () => {
+  const refs = ["component:default/arch", "component:default/billing"];
+
+  it("uses a single site-entity batch with the caller's credentials", async () => {
+    const permissions = mockServices.permissions.mock();
+    permissions.authorize.mockResolvedValue([
+      { result: AuthorizeResult.DENY },
+      { result: AuthorizeResult.ALLOW },
+    ]);
+    await expect(authorizeReadableSites(permissions, alice, refs)).resolves.toEqual([refs[1]]);
+    expect(permissions.authorize).toHaveBeenCalledTimes(1);
+    expect(permissions.authorize).toHaveBeenCalledWith(
+      refs.map((resourceRef) => ({ permission: catalogEntityReadPermission, resourceRef })),
+      { credentials: alice },
+    );
+  });
+
+  it.each([
+    { limit: "100kb", retries: false },
+    { limit: "8kb", retries: true },
+  ])(
+    "authorizes a large site list over HTTP with a $limit JSON limit",
+    async ({ limit, retries }) => {
+      const siteRefs = Array.from(
+        { length: 600 },
+        (_, i) => `component:default/documentation-site-${i}`,
+      );
+      const allowed = new Set(siteRefs.filter((_, i) => i % 3 !== 0));
+      const app = express();
+      const statuses: number[] = [];
+      app.use((_req, res, next) => {
+        res.on("finish", () => statuses.push(res.statusCode));
+        next();
+      });
+      app.use(express.json({ limit }));
+      app.post("/authorize", (request, res) => {
+        const { items: queries } = request.body as EvaluatePermissionRequestBatch;
+        const items = queries.map(({ id, resourceRef }) => ({
+          id,
+          result:
+            typeof resourceRef === "string" && allowed.has(resourceRef)
+              ? AuthorizeResult.ALLOW
+              : AuthorizeResult.DENY,
+        }));
+        res.json({ items });
+      });
+      app.use(
+        MiddlewareFactory.create({
+          logger: mockServices.logger.mock(),
+          config: mockServices.rootConfig(),
+        }).error(),
+      );
+
+      const server = app.listen(0, "127.0.0.1");
+      try {
+        await once(server, "listening");
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("Missing test listener");
+        const client = new PermissionClient({
+          config: new ConfigReader({ permission: { enabled: true } }),
+          discovery: { getBaseUrl: async () => `http://127.0.0.1:${address.port}` },
+        });
+        const permissions = mockServices.permissions.mock({
+          authorize: (requests) => client.authorize(requests),
+        });
+
+        await expect(authorizeReadableSites(permissions, alice, siteRefs)).resolves.toEqual([
+          ...allowed,
+        ]);
+        expect(statuses.filter((status) => status === 200).length).toBeGreaterThan(1);
+        expect(statuses.includes(413)).toBe(retries);
+      } finally {
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    },
+  );
+
+  it("fails closed when the response cannot be matched to the batch", async () => {
+    const permissions = mockServices.permissions.mock();
+    permissions.authorize.mockResolvedValue([{ result: AuthorizeResult.ALLOW }]);
+    await expect(authorizeReadableSites(permissions, alice, refs)).resolves.toEqual([]);
+  });
+});
 
 describe("SiteAuthorizer", () => {
   it("authorizes catalog entity read against the site entity the path names, as the caller", async () => {

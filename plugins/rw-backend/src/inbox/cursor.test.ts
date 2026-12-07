@@ -5,8 +5,6 @@ const sample: InboxCursor = {
   filter: "unanswered",
   sort: "oldest",
   lastKey: [1739000000000, "0190a1b2-c3d4-7000-8000-000000000001"],
-  openCount: 107,
-  unansweredCount: 80,
 };
 
 describe("inbox cursor", () => {

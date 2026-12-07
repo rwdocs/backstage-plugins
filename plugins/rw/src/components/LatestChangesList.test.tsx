@@ -121,9 +121,9 @@ describe("LatestChangesList", () => {
     expect(screen.getByRole("heading", { name: "Today" })).toBeInTheDocument();
   });
 
-  it("shows the still-indexing empty state when nothing is dated yet", async () => {
+  it("does not claim indexing is in progress when no readable dated pages are available", async () => {
     await renderList([], { hasAnyDated: false });
-    expect(screen.getByText(/indexing/i)).toBeInTheDocument();
+    expect(screen.getByText("No indexed changes yet")).toBeInTheDocument();
   });
 
   it("shows the no-changes empty state when dated but empty", async () => {

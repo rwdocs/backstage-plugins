@@ -15,6 +15,7 @@ export interface LatestChangesParams {
   /** [last_modified, site_ref, section_ref, subpath] of the last row of the prior page. */
   lastKey?: [number | string, string, string, string];
   limit: number;
+  siteRefs: string[];
 }
 
 export interface LatestChangesPageResult {
@@ -33,6 +34,7 @@ export class LatestChangesStore {
       .join({ s: "sections" }, function joinSections(this: Knex.JoinClause) {
         this.on("s.site_ref", "p.site_ref").andOn("s.section_ref", "p.section_ref");
       })
+      .whereIn("p.site_ref", params.siteRefs)
       .whereNotNull("p.last_modified")
       .andWhere("p.last_modified", ">", 0);
 
@@ -76,15 +78,12 @@ export class LatestChangesStore {
     return { rows: raw, hasMore };
   }
 
-  /** True once any page has a known modification time — drives the "still
-   *  indexing" vs "no recent changes" empty state. Deliberately NOT
-   *  siteRefreshStore.anyBuilt(): that is already true on an upgraded instance
-   *  while every last_modified is still NULL. */
-  async hasAnyDated(): Promise<boolean> {
-    const [{ count }] = await this.knex("pages")
+  async hasAnyDated(siteRefs: string[]): Promise<boolean> {
+    const row = await this.knex("pages")
+      .whereIn("site_ref", siteRefs)
       .whereNotNull("last_modified")
       .andWhere("last_modified", ">", 0)
-      .count({ count: "*" });
-    return Number(count) > 0;
+      .first("site_ref");
+    return row !== undefined;
   }
 }

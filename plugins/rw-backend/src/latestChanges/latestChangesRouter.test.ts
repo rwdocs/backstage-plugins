@@ -1,10 +1,13 @@
 import * as http from "http";
 import express from "express";
 import request from "supertest";
-import { mockServices } from "@backstage/backend-test-utils";
+import { mockServices, TestDatabases } from "@backstage/backend-test-utils";
+import { resolvePackagePath } from "@backstage/backend-plugin-api";
+import { AuthorizeResult } from "@backstage/plugin-permission-common";
+import { LatestChangesStore } from "./LatestChangesStore";
+import { SectionsReader } from "../siteIndex/SectionsReader";
 import { MiddlewareFactory } from "@backstage/backend-defaults/rootHttpRouter";
 import { createLatestChangesRouter } from "./latestChangesRouter";
-import type { LatestChangesStore } from "./LatestChangesStore";
 import { encodeLatestChangesCursor } from "./latestChangesCursor";
 
 // All servers are registered here and torn down after each test.
@@ -17,11 +20,17 @@ afterEach(async () => {
 
 async function buildApp(
   store: Pick<LatestChangesStore, "latestChangesPage" | "hasAnyDated">,
+  options?: {
+    permissions: ReturnType<typeof mockServices.permissions>;
+    sections: Pick<SectionsReader, "siteRefs">;
+  },
 ): Promise<http.Server> {
   const app = express();
   app.use(
     createLatestChangesRouter({
       httpAuth: mockServices.httpAuth(),
+      permissions: options?.permissions ?? mockServices.permissions(),
+      sections: options?.sections ?? { siteRefs: async () => ["component:default/s"] },
       store: store as LatestChangesStore,
     }),
   );
@@ -39,6 +48,7 @@ async function buildApp(
 }
 
 describe("createLatestChangesRouter", () => {
+  const databases = TestDatabases.create({ ids: ["SQLITE_3"] });
   it("returns items + hasAnyDated and no cursor when the page is not full", async () => {
     const store = {
       latestChangesPage: jest.fn().mockResolvedValue({
@@ -119,7 +129,7 @@ describe("createLatestChangesRouter", () => {
     );
   });
 
-  it("short-circuits hasAnyDated to true when a cursor is present, without calling the store", async () => {
+  it("checks scoped dated rows even when a cursor is present", async () => {
     const hasAnyDated = jest.fn().mockResolvedValue(false);
     const store = {
       latestChangesPage: jest.fn().mockResolvedValue({ rows: [], hasMore: false }),
@@ -130,8 +140,69 @@ describe("createLatestChangesRouter", () => {
       lastKey: [1_700_000_000_000, "component:default/s", "component:default/s", "guides/a"],
     });
     const res = await request(server).get(`/pages/latest?cursor=${encodeURIComponent(cursor)}`);
-    expect(res.body.hasAnyDated).toBe(true);
-    expect(hasAnyDated).not.toHaveBeenCalled();
+    expect(res.body.hasAnyDated).toBe(false);
+    expect(hasAnyDated).toHaveBeenCalledWith(["component:default/s"]);
+  });
+
+  it("filters before pagination and rechecks access on each request", async () => {
+    const knex = await databases.init("SQLITE_3");
+    await knex.migrate.latest({
+      directory: resolvePackagePath("@rwdocs/backstage-plugin-rw-backend", "migrations"),
+    });
+    const allowed = "component:default/allowed";
+    const denied = "component:default/denied";
+    for (const site of [allowed, denied]) {
+      await knex("sections").insert({
+        site_ref: site,
+        section_ref: site,
+        section_path: "",
+        parent_section_ref: null,
+        entity_ref: site,
+        entity_owner_ref: null,
+      });
+    }
+    for (const [site, subpath, lm] of [
+      [denied, "secret", 3000],
+      [allowed, "first", 2000],
+      [allowed, "second", 1000],
+    ] as const) {
+      await knex("pages").insert({
+        site_ref: site,
+        section_ref: site,
+        subpath,
+        title: subpath,
+        last_modified: lm,
+      });
+    }
+    let allow = true;
+    const permissions = mockServices.permissions.mock();
+    permissions.authorize.mockImplementation(async (requests) =>
+      requests.map(({ resourceRef }) => ({
+        result: allow && resourceRef === allowed ? AuthorizeResult.ALLOW : AuthorizeResult.DENY,
+      })),
+    );
+    const server = await buildApp(new LatestChangesStore(knex), {
+      permissions,
+      sections: new SectionsReader(knex),
+    });
+    const first = await request(server).get("/pages/latest?limit=1");
+    expect(first.status).toBe(200);
+    expect(first.body.items.map((item: { title: string }) => item.title)).toEqual(["first"]);
+    expect(first.body.hasAnyDated).toBe(true);
+    const cursor = first.body.pageInfo.nextCursor;
+    expect(cursor).toEqual(expect.any(String));
+    const second = await request(server).get(
+      `/pages/latest?limit=1&cursor=${encodeURIComponent(cursor)}`,
+    );
+    expect(second.body.items.map((item: { title: string }) => item.title)).toEqual(["second"]);
+    expect(second.body.pageInfo).toEqual({});
+    allow = false;
+    const revoked = await request(server).get(`/pages/latest?cursor=${encodeURIComponent(cursor)}`);
+    expect(revoked.body.items).toEqual([]);
+    expect(revoked.body.hasAnyDated).toBe(false);
+    const empty = await request(server).get("/pages/latest");
+    expect(empty.body.items).toEqual([]);
+    expect(empty.body.hasAnyDated).toBe(false);
   });
 
   it("rejects a malformed cursor with 400", async () => {
