@@ -1,13 +1,17 @@
 import type { Router } from "express";
 import PromiseRouter from "express-promise-router";
-import type { HttpAuthService } from "@backstage/backend-plugin-api";
+import type { HttpAuthService, PermissionsService } from "@backstage/backend-plugin-api";
 import type { LatestChangesResponse } from "@rwdocs/backstage-plugin-rw-common";
+import { authorizeReadableSites } from "../authorizeSite";
+import type { SectionsReader } from "../siteIndex/SectionsReader";
 import type { LatestChangesStore } from "./LatestChangesStore";
 import { toLatestChangeItem } from "./mapping";
 import { encodeLatestChangesCursor, decodeLatestChangesCursor } from "./latestChangesCursor";
 
 export interface LatestChangesRouterDeps {
   httpAuth: HttpAuthService;
+  permissions: PermissionsService;
+  sections: Pick<SectionsReader, "siteRefs">;
   store: LatestChangesStore;
 }
 
@@ -21,27 +25,23 @@ function parseLimit(raw: unknown): number {
 }
 
 export function createLatestChangesRouter(deps: LatestChangesRouterDeps): Router {
-  const { httpAuth, store } = deps;
+  const { httpAuth, permissions, sections, store } = deps;
   const router = PromiseRouter();
 
-  // Global feed — require an authenticated user, but no ownership filter and no site-read check,
-  // so it still returns page titles and paths for sites the caller may not read. That makes it the
-  // outlier now that the viewer routes gate on the site entity: see issue #114 to filter this feed
-  // by the same rule.
   router.get("/pages/latest", async (req, res) => {
-    await httpAuth.credentials(req, { allow: ["user"] });
+    const credentials = await httpAuth.credentials(req, { allow: ["user"] });
     const limit = parseLimit(req.query.limit);
 
     const cursorParam = typeof req.query.cursor === "string" ? req.query.cursor : undefined;
     const lastKey = cursorParam ? decodeLatestChangesCursor(cursorParam).lastKey : undefined;
 
-    // hasAnyDated only drives the page-1 "still indexing" empty state. A paginated
-    // request (cursor present) already implies dated rows exist, so skip the
-    // full-table count on every scroll — the frontend reads hasAnyDated on page 1 only.
-    const [page, hasAnyDated] = await Promise.all([
-      store.latestChangesPage({ lastKey, limit }),
-      cursorParam ? Promise.resolve(true) : store.hasAnyDated(),
-    ]);
+    const siteRefs = await authorizeReadableSites(
+      permissions,
+      credentials,
+      await sections.siteRefs(),
+    );
+    const page = await store.latestChangesPage({ lastKey, limit, siteRefs });
+    const hasAnyDated = page.rows.length > 0 || (await store.hasAnyDated(siteRefs));
 
     const items = page.rows.map(toLatestChangeItem);
 

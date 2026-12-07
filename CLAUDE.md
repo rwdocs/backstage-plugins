@@ -140,9 +140,10 @@ Key backend classes:
 and `/config` is covered too. A DENY returns the same 404 as an unknown site, so it is not an
 existence oracle. Like every Backstage permission check, it only bites when `permission.enabled`
 is true (the framework returns ALLOW for everything otherwise, and always for service principals).
-See `authorizeSite.ts`.
+The Changes feed and Comment Inbox check candidate sites in bounded batches and filter before
+pagination and counts. See `authorizeSite.ts`.
 
-Decisions are cached per `(principal, site)` for 5s — a page view is a burst of requests, and
+Site-scoped decisions are cached per `(principal, site)` for 5s — a page view is a burst of requests, and
 without it every one of them is a permission-backend round trip (the same trade TechDocs makes in
 `CachedEntityLoader`). A denial is reported to the **auditor** service (`eventId: "site-read"`),
 never to the caller and never to the logger: the 404 must stay indistinguishable, but an operator

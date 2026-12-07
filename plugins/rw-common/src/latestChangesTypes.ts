@@ -12,8 +12,7 @@ export interface LatestChangeItem {
 }
 
 export interface LatestChangesResponse {
-  /** True once any page has a known modification time. When false the feed is
-   *  still indexing (freshly deployed / mid first scan) rather than empty. */
+  /** Whether any indexed page on a site the caller can read has a known modification time. */
   hasAnyDated: boolean;
   items: LatestChangeItem[];
   /** Forward-only cursor. `nextCursor` absent means no more pages. */

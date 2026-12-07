@@ -305,8 +305,8 @@ export function LatestChangesList() {
     ) : (
       <EmptyState
         missing="info"
-        title="Still indexing…"
-        description="Recent changes are being indexed. This page will populate once the first scan completes."
+        title="No indexed changes yet"
+        description="Changes appear here once documentation you can read has been indexed."
       />
     );
   }

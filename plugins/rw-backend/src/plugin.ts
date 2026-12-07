@@ -208,6 +208,8 @@ export const rwPlugin = createBackendPlugin({
         httpRouter.use(
           createLatestChangesRouter({
             httpAuth,
+            permissions,
+            sections: sectionsReader,
             store: latestChangesStore,
           }),
         );
