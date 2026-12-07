@@ -52,6 +52,8 @@ To enable search indexing, also add the search collator module:
 backend.add(import('@rwdocs/backstage-plugin-search-backend-module-rw'));
 ```
 
+For programmatic access, see the [RW backend API](docs/backend-api.md).
+
 ### Configuration
 
 Add to your `app-config.yaml`:

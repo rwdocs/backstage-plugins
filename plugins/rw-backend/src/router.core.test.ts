@@ -4,7 +4,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { MiddlewareFactory } from "@backstage/backend-defaults/rootHttpRouter";
 import { mockServices } from "@backstage/backend-test-utils";
-import type { RwSite } from "@rwdocs/core";
+import type { NavigationResponse, RwSite } from "@rwdocs/core";
 import express from "express";
 import request from "supertest";
 import { Hub } from "./hub";
@@ -31,7 +31,7 @@ describe("createRouter with real core", () => {
 
   beforeAll(async () => {
     projectDir = await mkdtemp(join(tmpdir(), "rw-router-core-"));
-    await mkdir(join(projectDir, "docs/payments-guide"), { recursive: true });
+    await mkdir(join(projectDir, "docs/payments-guide/reference"), { recursive: true });
     await writeFile(join(projectDir, "rw.toml"), "");
     await writeFile(
       join(projectDir, "docs/index.md"),
@@ -39,6 +39,11 @@ describe("createRouter with real core", () => {
     );
     await writeFile(join(projectDir, "docs/payments-guide/index.md"), sectionMarkdown);
     await writeFile(join(projectDir, "docs/payments-guide/runbook.md"), runbookMarkdown);
+    await writeFile(
+      join(projectDir, "docs/payments-guide/reference/meta.yaml"),
+      "title: Reference\n",
+    );
+    await writeFile(join(projectDir, "docs/payments-guide/reference/glossary.md"), "# Glossary\n");
 
     const hub = new Hub({ projectDir, entity: "component:default/test" });
     site = hub.getSite("default/component/test")!;
@@ -96,6 +101,30 @@ describe("createRouter with real core", () => {
       path: "/",
       section: { kind: "section", namespace: "commerce", name: "handbook" },
     });
+  });
+
+  it("reads Markdown using the targets returned by scoped navigation", async () => {
+    const siteUrl = "/site/default/component/test";
+    const nav = await request(server).get(`${siteUrl}/navigation`).query({ sectionRef });
+    expect(nav.status).toBe(200);
+
+    const { items, scope }: NavigationResponse = nav.body;
+    const runbook = items.find((item) => item.path === "/payments-guide/runbook");
+    const reference = items.find((item) => item.path === "/payments-guide/reference");
+    expect(reference).toMatchObject({
+      children: [expect.objectContaining({ path: "/payments-guide/reference/glossary" })],
+    });
+    expect(reference).not.toHaveProperty("page");
+
+    for (const [page, subpath, markdown] of [
+      [scope.page, "", sectionMarkdown],
+      [runbook?.page, "runbook", runbookMarkdown],
+    ] as const) {
+      expect(page).toEqual({ sectionRef, subpath });
+      const response = await request(server).get(`${siteUrl}/markdown`).query(page!);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ markdown });
+    }
   });
 
   it("lists and resolves explicit identities independently of page paths", async () => {
