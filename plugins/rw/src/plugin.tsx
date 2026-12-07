@@ -11,7 +11,10 @@ import {
   EntityContentBlueprint,
   EntityIconLinkBlueprint,
 } from "@backstage/plugin-catalog-react/alpha";
-import { SearchFilterResultTypeBlueprint } from "@backstage/plugin-search-react/alpha";
+import {
+  SearchFilterResultTypeBlueprint,
+  SearchResultListItemBlueprint,
+} from "@backstage/plugin-search-react/alpha";
 import DocsIcon from "@material-ui/icons/Description";
 import LibraryBooksIcon from "@material-ui/icons/LibraryBooks";
 import { rwApiRef, RwClient } from "./api/RwClient";
@@ -64,6 +67,14 @@ const rwSearchResultType = SearchFilterResultTypeBlueprint.make({
     value: "rw",
     name: "Documentation",
     icon: <DocsIcon />,
+  },
+});
+
+const rwSearchResultListItem = SearchResultListItemBlueprint.make({
+  params: {
+    predicate: (result) => result.type === "rw",
+    icon: <DocsIcon />,
+    component: () => import("@backstage/plugin-search-react").then((m) => m.DefaultResultListItem),
   },
 });
 
@@ -128,6 +139,7 @@ export const rwPlugin: FrontendPlugin = createFrontendPlugin({
     rwEntityContent,
     rwEntityIconLink,
     rwSearchResultType,
+    rwSearchResultListItem,
     rwDocsPage,
     rwCommentsSubPage,
     rwLatestChangesSubPage,
