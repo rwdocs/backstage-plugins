@@ -65,23 +65,16 @@ export async function createRouter(options: RouterOptions) {
 
   router.get("/site/:namespace/:kind/:name/navigation", async (req, res) => {
     const site: RwSite = res.locals.rwSite;
-    const sectionRefParam = req.query.sectionRef;
-    const sectionRef = typeof sectionRefParam === "string" ? sectionRefParam : null;
-    const nav = await getNavigationOrThrow(site, sectionRef);
+    const nav = await getNavigationOrThrow(site, optionalSectionRef(req.query.sectionRef));
     res.json(nav);
   });
 
   router.get("/site/:namespace/:kind/:name/pages/", async (req, res) => {
     const site: RwSite = res.locals.rwSite;
-    const sectionRefParam = req.query.sectionRef;
-    const sectionRef = typeof sectionRefParam === "string" ? sectionRefParam : undefined;
-
-    let pagePath = "";
-    if (sectionRef) {
-      const nav = await getNavigationOrThrow(site, sectionRef);
-      if (nav.scope?.path) {
-        pagePath = nav.scope.path.replace(/^\//, "");
-      }
+    const sectionRef = optionalSectionRef(req.query.sectionRef);
+    const pagePath = sectionRef === null ? "" : await pagePathForOrThrow(site, sectionRef, "");
+    if (pagePath === null) {
+      throw new NotFoundError(`Section not found: ${sectionRef}`);
     }
 
     const page = await renderPageOrThrow(site, pagePath);
@@ -108,7 +101,7 @@ export async function createRouter(options: RouterOptions) {
     }
 
     const sitePath = await pagePathForOrThrow(site, sectionRef, pageSubpath);
-    // A section root resolves to "" — falsy — so absence must be tested against
+    // The site root resolves to "" — falsy — so absence must be tested against
     // null, not truthiness.
     if (sitePath === null) {
       throw new NotFoundError(`Page not found: ${sectionRef}#${pageSubpath}`);
@@ -143,10 +136,25 @@ async function getFileOrThrow(site: RwSite, path: string) {
   }
 }
 
+function optionalSectionRef(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value !== "string") throw new InputError("sectionRef must be a string");
+  return value;
+}
+
 async function getNavigationOrThrow(site: RwSite, sectionRef: string | null) {
   try {
     return await site.getNavigation(sectionRef);
   } catch (err) {
+    if (
+      sectionRef !== null &&
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      err.code === "InvalidArg"
+    ) {
+      throw new NotFoundError(`Section not found: ${sectionRef}`);
+    }
     throw toStorageError(err);
   }
 }

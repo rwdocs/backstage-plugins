@@ -2,6 +2,7 @@ import * as http from "http";
 import { mkdtemp, mkdir, writeFile, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
+import { MiddlewareFactory } from "@backstage/backend-defaults/rootHttpRouter";
 import { mockServices } from "@backstage/backend-test-utils";
 import type { RwSite } from "@rwdocs/core";
 import express from "express";
@@ -54,7 +55,14 @@ describe("createRouter with real core", () => {
       hub,
       authorizer,
     });
-    const app = express().use(router);
+    const app = express()
+      .use(router)
+      .use(
+        MiddlewareFactory.create({
+          logger: mockServices.logger.mock(),
+          config: mockServices.rootConfig(),
+        }).error(),
+      );
     server = http.createServer(app);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -115,17 +123,27 @@ describe("createRouter with real core", () => {
     await expect(site.pagePathFor(sectionRef, "runbook")).resolves.toBe("payments-guide/runbook");
   });
 
-  it("serves the scoped section root at its unchanged page path", async () => {
+  it.each([
+    [sectionRef, "/payments-guide", "Payments documentation"],
+    ["section:commerce/handbook", "/", "Home"],
+  ])("serves the root of %s at its unchanged page path", async (ref, path, title) => {
     const response = await request(server)
       .get("/site/default/component/test/pages/")
-      .query({ sectionRef });
+      .query({ sectionRef: ref });
     expect(response.status).toBe(200);
-    expect(response.body.meta).toMatchObject({
-      sectionRef,
-      subpath: "",
-      path: "/payments-guide",
-      title: "Payments documentation",
-    });
+    expect(response.body.meta).toMatchObject({ sectionRef: ref, subpath: "", path, title });
+  });
+
+  it.each([
+    ["navigation", "system:commerce/missing"],
+    ["navigation", ""],
+    ["pages/", "system:commerce/missing"],
+    ["pages/", ""],
+  ])("returns 404 from /%s for scope %j", async (route, ref) => {
+    const response = await request(server)
+      .get(`/site/default/component/test/${route}`)
+      .query({ sectionRef: ref });
+    expect(response.status).toBe(404);
   });
 
   it.each([
