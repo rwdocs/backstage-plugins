@@ -2902,30 +2902,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@backstage/plugin-catalog-node@npm:^2.2.6":
-  version: 2.2.6
-  resolution: "@backstage/plugin-catalog-node@npm:2.2.6"
-  dependencies:
-    "@backstage/backend-plugin-api": "npm:^1.11.0"
-    "@backstage/catalog-client": "npm:^1.16.3"
-    "@backstage/catalog-model": "npm:^1.10.2"
-    "@backstage/errors": "npm:^1.3.2"
-    "@backstage/plugin-catalog-common": "npm:^1.2.1"
-    "@backstage/plugin-permission-common": "npm:^0.9.12"
-    "@backstage/plugin-permission-node": "npm:^0.11.5"
-    "@backstage/types": "npm:^1.2.2"
-    "@opentelemetry/api": "npm:^1.9.0"
-    lodash: "npm:^4.17.21"
-    yaml: "npm:^2.0.0"
-  peerDependencies:
-    "@backstage/backend-test-utils": ^1.11.8
-  peerDependenciesMeta:
-    "@backstage/backend-test-utils":
-      optional: true
-  checksum: 10c0/1d08123127ab5ae8648d671a3067edb999c8d2caa33b6ad5108769559dbdfd1b41137797d0975766cbb5e0fbcbb2c0499e2a45a5bb280237f2a39791142aee90
-  languageName: node
-  linkType: hard
-
 "@backstage/plugin-catalog-node@npm:^3.0.0":
   version: 3.0.0
   resolution: "@backstage/plugin-catalog-node@npm:3.0.0"
@@ -7254,7 +7230,7 @@ __metadata:
     "@backstage/config": "npm:^1.3.10"
     "@backstage/errors": "npm:^1.3.2"
     "@backstage/plugin-catalog-common": "npm:^1.2.1"
-    "@backstage/plugin-catalog-node": "npm:^2.2.6"
+    "@backstage/plugin-catalog-node": "npm:^3.0.0"
     "@backstage/plugin-permission-common": "npm:^0.9.12"
     "@backstage/plugin-permission-node": "npm:^0.11.5"
     "@backstage/types": "npm:^1.2.2"
@@ -7289,7 +7265,7 @@ __metadata:
     "@backstage/cli": "npm:^0.36.7"
     "@backstage/config": "npm:^1.3.10"
     "@backstage/errors": "npm:^1.3.2"
-    "@backstage/plugin-catalog-node": "npm:^2.2.6"
+    "@backstage/plugin-catalog-node": "npm:^3.0.0"
     "@backstage/plugin-permission-common": "npm:^0.9.12"
     "@backstage/types": "npm:^1.2.2"
     "@types/jest": "npm:^30.0.0"
@@ -7366,7 +7342,7 @@ __metadata:
     "@backstage/cli": "npm:^0.36.7"
     "@backstage/config": "npm:^1.3.10"
     "@backstage/plugin-catalog-common": "npm:^1.2.1"
-    "@backstage/plugin-catalog-node": "npm:^2.2.6"
+    "@backstage/plugin-catalog-node": "npm:^3.0.0"
     "@backstage/plugin-permission-common": "npm:^0.9.12"
     "@backstage/plugin-search-backend-node": "npm:^1.4.9"
     "@backstage/plugin-search-common": "npm:^1.2.26"
@@ -7378,7 +7354,7 @@ __metadata:
     typescript: "npm:^5.7.0"
   peerDependencies:
     "@backstage/backend-plugin-api": ^1.11.0
-    "@backstage/plugin-catalog-node": ^2.2.6
+    "@backstage/plugin-catalog-node": ^2.2.6 || ^3.0.0
     "@backstage/plugin-search-backend-node": ^1.4.9
   languageName: unknown
   linkType: soft
