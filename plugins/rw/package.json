@@ -57,7 +57,7 @@
     "@backstage/ui": "^0.19.0",
     "@material-ui/icons": "^4.11.3",
     "@rwdocs/backstage-plugin-rw-common": "workspace:^",
-    "@rwdocs/viewer": "^0.2.0"
+    "@rwdocs/viewer": "^0.2.1"
   },
   "peerDependencies": {
     "@backstage/core-components": "^0.18.15",

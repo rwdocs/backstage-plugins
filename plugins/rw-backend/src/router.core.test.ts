@@ -134,9 +134,14 @@ describe("createRouter with real core", () => {
     expect(response.body.meta).toMatchObject({ sectionRef: ref, subpath: "", path, title });
   });
 
-  it.each(["system:commerce/missing", ""])("returns 404 for scope %j", async (ref) => {
+  it.each([
+    ["navigation", "system:commerce/missing"],
+    ["navigation", ""],
+    ["pages/", "system:commerce/missing"],
+    ["pages/", ""],
+  ])("returns 404 from /%s for scope %j", async (route, ref) => {
     const response = await request(server)
-      .get("/site/default/component/test/pages/")
+      .get(`/site/default/component/test/${route}`)
       .query({ sectionRef: ref });
     expect(response.status).toBe(404);
   });
