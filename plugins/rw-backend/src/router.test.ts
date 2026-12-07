@@ -262,6 +262,27 @@ describe("createRouter", () => {
       expect(res.status).toBe(200);
       expect(mockSite.getNavigation).toHaveBeenCalledWith("api");
     });
+
+    it("rejects multiple section refs rather than serving root navigation", async () => {
+      const res = await request(server).get(
+        `${prefix}/navigation?sectionRef=first&sectionRef=second`,
+      );
+
+      expect(res.status).toBe(400);
+      expect(mockSite.getNavigation).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 for an unknown navigation scope", async () => {
+      mockSite.getNavigation.mockRejectedValue({ code: "InvalidArg" });
+
+      const res = await request(server)
+        .get(`${prefix}/navigation`)
+        .query({ sectionRef: "domain:default/missing" });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.message).toBe("Section not found: domain:default/missing");
+      expect(mockSite.renderPage).not.toHaveBeenCalled();
+    });
   });
 
   describe(`GET ${prefix}/pages`, () => {
@@ -306,23 +327,6 @@ describe("createRouter", () => {
       mockSite.renderPage.mockRejectedValue(new Error("disk read failed"));
       const res = await request(server).get(`${prefix}/pages/broken`);
       expect(res.status).toBe(500);
-    });
-
-    it("serves scope root page when sectionRef query param is provided", async () => {
-      mockSite.getNavigation.mockResolvedValue({
-        items: [],
-        scope: {
-          path: "/domains/billing",
-          title: "Billing",
-          section: { kind: "domain", name: "billing" },
-        },
-      });
-
-      const mockScopedPage = { title: "Billing", content: "<p>Billing docs</p>" };
-      mockSite.renderPage.mockResolvedValue(mockScopedPage);
-
-      await request(server).get(`${prefix}/pages/?sectionRef=domain:default/billing`);
-      expect(mockSite.renderPage).toHaveBeenCalledWith("domains/billing");
     });
   });
 
@@ -413,8 +417,7 @@ describe("createRouter", () => {
       "returns 503 when pagePathFor rejects with %p",
       async (message) => {
         // pagePathFor only rejects when the site can't be loaded — it resolves to
-        // null for an unknown ref — so every rejection is an availability failure,
-        // as with getNavigation. Anything else must not read as a missing page.
+        // null for an unknown ref — so a rejection must not read as a missing page.
         mockSite.pagePathFor.mockRejectedValue(new Error(message));
 
         const res = await request(server)
@@ -477,8 +480,8 @@ describe("createRouter", () => {
       expect(res.body.error.name).toBe("ServiceUnavailableError");
     });
 
-    it("returns 503 when getNavigation throws on scope resolution", async () => {
-      mockSite.getNavigation.mockRejectedValue(new Error("S3: storage unavailable"));
+    it("returns 503 when pagePathFor cannot resolve a scoped landing page due to storage failure", async () => {
+      mockSite.pagePathFor.mockRejectedValue(new Error("S3: storage unavailable"));
       const res = await request(server).get(`${prefix}/pages/?sectionRef=domain:default/billing`);
       expect(res.status).toBe(503);
       expect(res.body.error.name).toBe("ServiceUnavailableError");
