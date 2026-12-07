@@ -58,7 +58,7 @@
   },
   "peerDependencies": {
     "@backstage/backend-plugin-api": "^1.11.0",
-    "@backstage/plugin-catalog-node": "^2.2.6",
+    "@backstage/plugin-catalog-node": "^2.2.6 || ^3.0.0",
     "@backstage/plugin-search-backend-node": "^1.4.9"
   },
   "devDependencies": {
