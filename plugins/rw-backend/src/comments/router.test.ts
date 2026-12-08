@@ -8,6 +8,7 @@ import { resolvePackagePath } from "@backstage/backend-plugin-api";
 import { AuthorizeResult } from "@backstage/plugin-permission-common";
 import type { PermissionsService } from "@backstage/backend-plugin-api";
 import { CommentStore } from "./CommentStore";
+import { CommentThreadsStore } from "./CommentThreadsStore";
 import { createCommentsRouter } from "./router";
 import { CommentPostProcessor } from "./CommentPostProcessor";
 
@@ -53,6 +54,7 @@ async function buildDenyApp() {
   app.use(
     createCommentsRouter({
       store,
+      threads: new CommentThreadsStore(knex),
       logger: mockServices.logger.mock(),
       httpAuth: mockServices.httpAuth(),
       auth: mockServices.auth(),
@@ -95,6 +97,7 @@ async function buildApp(opts?: { entities?: unknown[] }) {
   app.use(
     createCommentsRouter({
       store,
+      threads: new CommentThreadsStore(knex),
       logger: mockServices.logger.mock(),
       httpAuth: mockServices.httpAuth(),
       auth: mockServices.auth(),
@@ -475,6 +478,7 @@ describe("comments router", () => {
     app.use(
       createCommentsRouter({
         store,
+        threads: new CommentThreadsStore(knex),
         logger: mockServices.logger.mock(),
         httpAuth: mockServices.httpAuth(),
         auth: mockServices.auth(),
@@ -859,6 +863,7 @@ describe("comments router", () => {
     app.use(
       createCommentsRouter({
         store,
+        threads: new CommentThreadsStore(knex),
         logger: mockServices.logger.mock(),
         httpAuth: mockServices.httpAuth(),
         auth: mockServices.auth(),
@@ -993,6 +998,7 @@ describe("comments router", () => {
     disabledApp.use(
       createCommentsRouter({
         store,
+        threads: new CommentThreadsStore(knex),
         logger: mockServices.logger.mock(),
         httpAuth: mockServices.httpAuth(),
         auth: mockServices.auth(),

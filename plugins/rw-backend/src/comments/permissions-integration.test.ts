@@ -17,6 +17,7 @@ import type { PermissionsService, PermissionsRegistryService } from "@backstage/
 import type { PermissionRuleset } from "@backstage/plugin-permission-node";
 import { RESOURCE_TYPE_RW_COMMENT } from "@rwdocs/backstage-plugin-rw-common";
 import { CommentStore } from "./CommentStore";
+import { CommentThreadsStore } from "./CommentThreadsStore";
 import { createCommentsRouter } from "./router";
 import { isCommentAuthor } from "./permissions";
 import type { CommentResponse } from "./mapping";
@@ -97,6 +98,7 @@ async function buildConditionalApp(authorRef: string) {
   app.use(
     createCommentsRouter({
       store,
+      threads: new CommentThreadsStore(knex),
       logger: mockServices.logger.mock(),
       httpAuth: mockServices.httpAuth(),
       auth: mockServices.auth(),

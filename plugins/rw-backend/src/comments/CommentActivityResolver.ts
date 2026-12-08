@@ -4,7 +4,7 @@ import type { CatalogService } from "@backstage/plugin-catalog-node";
 import { CommentAction, CommentActivity } from "@rwdocs/backstage-plugin-rw-node";
 import { SectionsReader } from "../siteIndex/SectionsReader";
 import { PagesReader } from "../siteIndex/PagesReader";
-import { snippetFromHtml } from "../inbox/snippet";
+import { snippetFromHtml } from "./snippet";
 import { joinNonEmpty } from "../inbox/mapping";
 import { CommentStore } from "./CommentStore";
 import { authorFromRow } from "./author";

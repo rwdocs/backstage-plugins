@@ -15,6 +15,7 @@ import { resolvePackagePath } from "@backstage/backend-plugin-api";
 import { createSite } from "@rwdocs/core";
 import { Hub } from "../hub";
 import { CommentStore } from "./CommentStore";
+import { CommentThreadsStore } from "./CommentThreadsStore";
 import { createRouter } from "../router";
 import { createCommentsRouter } from "./router";
 
@@ -80,6 +81,7 @@ async function buildApp(opts?: { entities?: unknown[] }) {
   });
   const commentsRouter = createCommentsRouter({
     store,
+    threads: new CommentThreadsStore(knex),
     logger: mockServices.logger.mock(),
     httpAuth: mockServices.httpAuth(),
     auth: mockServices.auth(),

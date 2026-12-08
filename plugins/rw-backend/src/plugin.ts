@@ -25,6 +25,7 @@ import { createRouter } from "./router";
 import { SiteAuthorizer } from "./authorizeSite";
 import { Hub, type HubOptions } from "./hub";
 import { CommentStore } from "./comments/CommentStore";
+import { CommentThreadsStore } from "./comments/CommentThreadsStore";
 import { createCommentsRouter } from "./comments/router";
 import { CommentActivityResolver } from "./comments/CommentActivityResolver";
 import { CommentPostProcessor } from "./comments/CommentPostProcessor";
@@ -216,6 +217,7 @@ export const rwPlugin = createBackendPlugin({
         httpRouter.use(
           createCommentsRouter({
             store,
+            threads: new CommentThreadsStore(client),
             logger,
             httpAuth,
             auth,

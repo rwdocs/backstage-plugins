@@ -16,3 +16,49 @@ Pass those fields as URL-encoded query parameters to
 resolvable Markdown target, such as virtual folders, omit `page` but stay in the
 navigation tree. A section entry can have both `section` for browsing and `page`
 for reading its landing page.
+
+## List comment threads by catalog entity
+
+Use `GET /comments/threads` under the RW backend plugin URL. Pass one or more
+fully qualified `entityRef` query parameters (`kind:namespace/name`, up to 50):
+
+```text
+GET /comments/threads?entityRef=system:default/payments&entityRef=component:default/billing&filter=open&limit=25
+```
+
+The filter matches the entity the site index attributes the thread's section to.
+It does not match by host site or include descendant sections attributed to other
+entities. Only threads with an indexed section are included.
+
+- `filter=open` (default) includes open threads with or without replies.
+- `filter=resolved` includes resolved threads.
+- `filter=unanswered` includes open threads with no non-deleted replies.
+- `limit` is an integer from 1 to 100 (default 50). Results are ordered by most
+  recently updated thread first.
+- If `pageInfo.nextCursor` is present, pass it as `cursor` with the same entity
+  refs and filter. If absent, there are no more results.
+
+```json
+{
+  "items": [
+    {
+      "entityRef": "component:default/billing",
+      "siteRef": "component:default/docs-host",
+      "pageRef": "section:default/billing#guide",
+      "threadId": "01952fbc-7d40-7000-8000-000000000001",
+      "status": "open",
+      "bodySnippet": "Could we add a rollback example?",
+      "replyCount": 1
+    }
+  ],
+  "pageInfo": {}
+}
+```
+
+Each item is a non-deleted top-level comment. `bodySnippet` is plain text;
+`replyCount` includes both open and resolved replies but excludes deleted ones.
+To read the discussion, pass `siteRef` and `pageRef` (as `documentId`) to
+`GET /comments`. The caller needs comment-read permission and must be able to
+read each thread's host site in the catalog. Inaccessible hosts are excluded
+before pagination and are rechecked on every page. The endpoint returns `404`
+when comments are disabled.

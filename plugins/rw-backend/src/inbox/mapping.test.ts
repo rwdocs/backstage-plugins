@@ -1,4 +1,5 @@
-import { joinNonEmpty, toInboxItem, rawSortValue } from "./mapping";
+import { rawSortValue } from "../comments/timestamps";
+import { joinNonEmpty, toInboxItem } from "./mapping";
 
 describe("joinNonEmpty", () => {
   it("joins two non-empty parts with the separator", () => {

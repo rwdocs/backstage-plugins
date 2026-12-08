@@ -3,7 +3,7 @@ import { resolvePackagePath } from "@backstage/backend-plugin-api";
 import type { Knex } from "knex";
 import { v7 as uuidv7 } from "uuid";
 import { InboxStore } from "./InboxStore";
-import { rawSortValue } from "./mapping";
+import { rawSortValue } from "../comments/timestamps";
 
 jest.mock("@rwdocs/core", () => ({
   renderCommentBody: jest.fn(async (md: string) => `<p>${md}</p>`),
