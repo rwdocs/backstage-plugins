@@ -104,7 +104,16 @@ The frontend plugin registers automatically via the [new Backstage frontend syst
 - A standalone page at `/docs`
 - An entity content tab ("Documentation") on catalog entity pages
 
-No additional frontend configuration is required.
+No additional frontend configuration is required. If TechDocs already uses
+`/docs`, give the RW page a different path in `app-config.yaml`:
+
+```yaml
+app:
+  extensions:
+    - page:rw/docs:
+        config:
+          path: /rwdocs
+```
 
 ## Development
 
