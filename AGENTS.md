@@ -2,8 +2,7 @@
 
 Use the Yarn version pinned in [package.json](package.json). Run `yarn all`
 for local validation. It rewrites formatting.
-For a single workspace's Jest tests, pass `--watchAll=false`; the root `yarn test`
-already does this.
+Run `yarn test` for tests.
 Use the [tag-triggered workflow](.github/workflows/release.yml) to publish.
 
 ## Invariants
