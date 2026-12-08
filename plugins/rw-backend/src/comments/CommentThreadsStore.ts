@@ -59,11 +59,7 @@ export class CommentThreadsStore {
       const [updatedAt, id] = options.lastKey;
       const timestamp = this.knex.client.dialect === "postgresql" ? toIso(updatedAt) : updatedAt;
       if (timestamp === undefined) throw new InputError("Invalid comment threads cursor timestamp");
-      query.andWhere(function seek(this: Knex.QueryBuilder) {
-        this.where("c.updated_at", "<", timestamp).orWhere(function tie(this: Knex.QueryBuilder) {
-          this.where("c.updated_at", timestamp).andWhere("c.id", "<", id);
-        });
-      });
+      query.whereRaw("(??, ??) < (?, ?)", ["c.updated_at", "c.id", timestamp, id]);
     }
     const rows: Array<Omit<CommentThreadListRow, "reply_count">> = await query
       .select(
@@ -81,6 +77,11 @@ export class CommentThreadsStore {
     const hasMore = rows.length > options.limit;
     if (hasMore) rows.length = options.limit;
     if (!rows.length) return { rows: [], hasMore };
+
+    // The selection already established zero replies; a second read could see a newer reply.
+    if (options.filter === "unanswered") {
+      return { rows: rows.map((row) => ({ ...row, reply_count: 0 })), hasMore };
+    }
 
     const counts: Array<{ parent_id: string; count: string | number }> = await this.knex("comments")
       .select("parent_id")

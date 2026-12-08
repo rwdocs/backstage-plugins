@@ -150,22 +150,23 @@ it("filters denied hosts before pagination and rechecks access with a cursor", a
 it("distinguishes open, resolved and unanswered roots and counts only non-deleted replies", async () => {
   const { api, addSection, seed } = await setup();
   await addSection(host, root, system);
-  const answered = await seed(host, root);
-  await seed(host, root, { parent_id: answered, status: "resolved" });
-  const unanswered = await seed(host, root);
+  const answered = await seed(host, root, { updated_at: new Date("2026-01-01T00:00:00Z") });
+  await seed(host, root, {
+    parent_id: answered,
+    status: "resolved",
+    updated_at: new Date("2026-01-03T00:00:00Z"),
+  });
+  const unanswered = await seed(host, root, { updated_at: new Date("2026-01-02T00:00:00Z") });
   await seed(host, root, { parent_id: unanswered, deleted_at: new Date() });
   const resolved = await seed(host, root, { status: "resolved" });
   await seed(host, root, { parent_id: resolved });
   await seed(host, root, { deleted_at: new Date() });
 
   const open = await api.get(path).query({ entityRef: system, filter: "open" }).expect(200);
-  expect(open.body.items).toHaveLength(2);
-  expect(open.body.items).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ threadId: answered, status: "open", replyCount: 1 }),
-      expect.objectContaining({ threadId: unanswered, status: "open", replyCount: 0 }),
-    ]),
-  );
+  expect(open.body.items).toEqual([
+    expect.objectContaining({ threadId: unanswered, status: "open", replyCount: 0 }),
+    expect.objectContaining({ threadId: answered, status: "open", replyCount: 1 }),
+  ]);
   const onlyUnanswered = await api
     .get(path)
     .query({ entityRef: system, filter: "unanswered" })

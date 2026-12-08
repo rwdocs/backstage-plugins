@@ -33,10 +33,11 @@ entities. Only threads with an indexed section are included.
 - `filter=open` (default) includes open threads with or without replies.
 - `filter=resolved` includes resolved threads.
 - `filter=unanswered` includes open threads with no non-deleted replies.
-- `limit` is an integer from 1 to 100 (default 50). Results are ordered by most
-  recently updated thread first.
+- `limit` is an integer from 1 to 100 (default 50). Results are ordered by the
+  root comment's update time, newest first. Adding a reply doesn't change that order.
 - If `pageInfo.nextCursor` is present, pass it as `cursor` with the same entity
-  refs and filter. If absent, there are no more results.
+  refs and filter. If absent, there are no more results. Each page reflects the
+  current index and permissions, not a snapshot of the first page.
 
 ```json
 {
@@ -57,8 +58,14 @@ entities. Only threads with an indexed section are included.
 
 Each item is a non-deleted top-level comment. `bodySnippet` is plain text;
 `replyCount` includes both open and resolved replies but excludes deleted ones.
-To read the discussion, pass `siteRef` and `pageRef` (as `documentId`) to
-`GET /comments`. The caller needs comment-read permission and must be able to
-read each thread's host site in the catalog. Inaccessible hosts are excluded
-before pagination and are rechecked on every page. The endpoint returns `404`
-when comments are disabled.
+To read the discussion, URL-encode the refs so the `#` in `pageRef` reaches the
+server rather than becoming a URL fragment:
+
+```ts
+const params = new URLSearchParams({ siteRef, documentId: pageRef });
+const discussionPath = `/comments?${params}`;
+```
+
+The caller needs comment-read permission and must be able to read each thread's
+host site in the catalog. Inaccessible hosts are excluded before pagination and
+are rechecked on every page. The endpoint returns `404` when comments are disabled.
