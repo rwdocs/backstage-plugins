@@ -1,7 +1,7 @@
 # Repository guide
 
 See [package.json](package.json) for the pinned Yarn version and available commands.
-Use the [tag-triggered workflow](.github/workflows/release.yml) to publish.
+When asked to release a specific version, run `yarn version:all <version>` and open a version-bump PR. Do not tag or publish.
 
 ## Invariants
 
