@@ -1,8 +1,7 @@
 # Repository guide
 
 Use the Yarn version pinned in [package.json](package.json). Run `yarn all`
-for typecheck, lint, tests, formatting, and build. It rewrites formatting; use
-`yarn format:check` to check without edits, as [CI](.github/workflows/ci.yml) does.
+for local validation. It rewrites formatting.
 For a single workspace's Jest tests, pass `--watchAll=false`; the root `yarn test`
 already does this.
 Use the [tag-triggered workflow](.github/workflows/release.yml) to publish.
