@@ -29,6 +29,8 @@ import {
   rwCommentDeletePermission,
 } from "@rwdocs/backstage-plugin-rw-common";
 import { CommentStore } from "./CommentStore";
+import type { CommentThreadsStore } from "./CommentThreadsStore";
+import { createCommentThreadsRouter } from "./threadListRouter";
 import { toCommentResponse } from "./mapping";
 import type { CommentResponse } from "./mapping";
 import { resolveAuthor } from "./author";
@@ -53,6 +55,7 @@ function validateSiteRef(siteRef: unknown): asserts siteRef is string {
 
 export interface CommentsRouterDeps {
   store: CommentStore;
+  threads: CommentThreadsStore;
   logger: LoggerService;
   httpAuth: HttpAuthService;
   auth: AuthService;
@@ -114,6 +117,7 @@ export function createCommentsRouter(deps: CommentsRouterDeps): Router {
   }
 
   router.get("/comments/config", (_req, res) => res.json({ enabled: true }));
+  router.use(createCommentThreadsRouter({ httpAuth, permissions, catalog, threads: deps.threads }));
 
   /**
    * Read authorization is intentionally governed by the host `siteRef`'s read scope.

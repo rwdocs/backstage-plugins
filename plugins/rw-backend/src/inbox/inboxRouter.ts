@@ -11,7 +11,8 @@ import { authorizeReadableSites } from "../authorizeSite";
 import type { CommentStore } from "../comments/CommentStore";
 import type { SiteRefreshStore } from "../siteIndex/SiteRefreshStore";
 import type { InboxStore } from "./InboxStore";
-import { toInboxItem, rawSortValue } from "./mapping";
+import { rawSortValue } from "../comments/timestamps";
+import { toInboxItem } from "./mapping";
 import { encodeCursor, decodeCursor } from "./cursor";
 
 export interface InboxRouterDeps {

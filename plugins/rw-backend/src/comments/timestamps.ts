@@ -1,5 +1,10 @@
 import { DateTime } from "luxon";
 
+// A cursor seek must keep the database's native timestamp representation.
+export function rawSortValue(updatedAt: Date | string | number): string | number {
+  return updatedAt instanceof Date ? updatedAt.toISOString() : updatedAt;
+}
+
 /**
  * Normalize a dateTime column read across drivers to an RFC3339 UTC string.
  * Returns undefined for null/undefined.
