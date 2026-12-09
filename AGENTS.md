@@ -7,9 +7,9 @@ When asked to release a specific version, run `yarn version:all <version>` and o
 
 - Keep search and the site index aligned with the
   [shared attribution rules](plugins/rw-common/src/attribution.ts). Don’t reimplement claim precedence.
-- **Authorize the host site as the caller**, not the entity a section is attributed to.
-  Comment reads also require `rwComment.read`. Filter inaccessible sites before
-  paginating or counting aggregate results. See [site authorization](plugins/rw-backend/src/authorizeSite.ts).
+- Authorize reads as the caller against the host site, not the attributed entity.
+  Comment reads also require `rwComment.read`. Filter inaccessible rows before
+  pagination and counts.
 - **Keep page identity separate from viewer links.** Use `siteRef` plus `sectionRef`
   and `subpath` for cross-surface page references. For indexing, use `listPages()`
   and the [shared listing projection](plugins/rw-common/src/siteListing.ts), not
