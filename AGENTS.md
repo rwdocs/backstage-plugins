@@ -10,10 +10,9 @@ When asked to release a specific version, run `yarn version:all <version>` and o
 - Authorize reads as the caller against the host site, not the attributed entity.
   Comment reads also require `rwComment.read`. Filter inaccessible rows before
   pagination and counts.
-- **Keep page identity separate from viewer links.** Use `siteRef` plus `sectionRef`
-  and `subpath` for cross-surface page references. For indexing, use `listPages()`
-  and the [shared listing projection](plugins/rw-common/src/siteListing.ts), not
-  `getNavigation()`, which stops at section boundaries.
+- Use [`SitePageRef`](plugins/rw-common/src/sitePageRef.ts) for page identity, not viewer URLs.
+  For indexing, use `listPages()` with the [shared listing projection](plugins/rw-common/src/siteListing.ts),
+  not `getNavigation()`.
 - **Keep notifications opt-in.** They consume resolved comment activity through
   the [rw-node extension point](plugins/rw-node/src/extensionPoints.ts).
   Keep that contract free of database and RW core dependencies.
